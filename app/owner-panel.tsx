@@ -32,6 +32,7 @@ export default function OwnerPanelScreen() {
   const [dormFilter, setDormFilter] = useState(params.dormId || 'all');
   const [dormOptions, setDormOptions] = useState<{ dorm_id: string; name: string; address?: string; images?: string[] }[]>([]);
   const [dormPickerOpen, setDormPickerOpen] = useState(false);
+  const [tenantDormPickerOpen, setTenantDormPickerOpen] = useState(false);
   const [dormQuery, setDormQuery] = useState('');
   const [failedDormImages, setFailedDormImages] = useState<string[]>([]);
   useEffect(() => {
@@ -56,6 +57,8 @@ export default function OwnerPanelScreen() {
   const [offlinePhone, setOfflinePhone] = useState('');
   const [selectedDormId, setSelectedDormId] = useState('');
   const [addingRenter, setAddingRenter] = useState(false);
+  const [loadingOwnerDorms, setLoadingOwnerDorms] = useState(false);
+  const [ownerDormError, setOwnerDormError] = useState('');
   const [acceptingRequest, setAcceptingRequest] = useState<any | null>(null);
   const [requiredAmount, setRequiredAmount] = useState('');
   const [ownerQrUrl, setOwnerQrUrl] = useState('');
@@ -157,10 +160,11 @@ export default function OwnerPanelScreen() {
 
   const fetchOwnerDorms = async () => {
     if (!user) return;
+    setLoadingOwnerDorms(true); setOwnerDormError('');
     try {
       const { data, error } = await supabase
         .from('dorms')
-        .select('dorm_id, name')
+        .select('dorm_id, name, address, images')
         .eq('owner_id', user.id)
         .eq('available', true);
       
@@ -172,8 +176,9 @@ export default function OwnerPanelScreen() {
         setSelectedDormId('');
       }
     } catch (err: any) {
-      console.error('Error fetching owner dorms:', err);
-    }
+      setOwnerDormError('Could not load available dormitories. Tap to retry.');
+      logEvent('warn', 'owner_dorm_picker_failed', { userId: user.id, message: err.message });
+    } finally { setLoadingOwnerDorms(false); }
   };
 
   const handleAddOfflineTenant = async () => {
@@ -221,7 +226,7 @@ export default function OwnerPanelScreen() {
       const { data, error } = dashboard;
       if (error) throw error;
       if (!listings.error) setDormOptions(listings.data || []);
-      setRentalRequests((data?.requests || []).filter((request: any) => !['approved', 'reserved', 'rejected', 'refund_completed', 'completed'].includes(request.status)));
+      setRentalRequests((data?.requests || []).filter((request: any) => !['approved', 'reserved', 'rejected', 'refund_completed', 'completed'].includes(request.status) && (request.status !== 'cancelled' || request.payment_status === 'pending_verification')));
       setReservations((data?.requests || []).filter((request: any) => request.status === 'reserved'));
       setRequestHistory((data?.requests || []).filter((request: any) => ['completed','refund_completed','rejected','cancelled'].includes(request.status)));
       setTenants(data?.tenants || []);
@@ -452,6 +457,7 @@ export default function OwnerPanelScreen() {
         <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={22} color={AppColors.textSecondary} />
       </Pressable>
       {item.status === 'cancelled' && <Text style={styles.cardDetail}>Cancelled · {item.payment_status === 'pending_verification' ? 'Receipt awaiting review' : item.payment_status === 'paid' ? 'Payment recorded' : 'Closed'}</Text>}
+      {item.owner_can_remove && <Pressable disabled={actionLoading !== null} accessibilityRole="button" style={[styles.actionBtn, styles.cancelModalBtn, { marginTop: 12 }]} onPress={() => Alert.alert('Remove this request?', item.status === 'awaiting_cash' ? 'This accepted cash request has remained unpaid for at least 30 days. Removing it cancels the request and notifies the renter. No payment or tenant record is deleted.' : 'Remove this cancelled, unpaid request from your dashboard? The renter’s history and audit record will be kept.', [{ text: 'Keep request', style: 'cancel' }, { text: 'Remove request', style: 'destructive', onPress: () => void ownerAction('owner_remove_unpaid_request', { p_request_id: item.request_id }) }])}><Text style={styles.cancelModalBtnText}>Remove request</Text></Pressable>}
       {expanded && <View style={{ gap: 14, paddingTop: 18 }}>
         <Text style={styles.documentText}>{item.payment_method === 'cash' ? 'Cash in person' : 'QR payment'} · {bookingStatusLabel(item.status)}</Text>
         {item.status === 'cancelled' && <Text style={styles.documentText}>Request cancelled. {item.payment_status === 'pending_verification' ? 'Review the submitted receipt below; confirmation will not reopen the request or allocate a bed. ' : item.payment_status === 'paid' ? 'The renter may request a 90% refund through their booking history. ' : ''}</Text>}
@@ -515,7 +521,7 @@ export default function OwnerPanelScreen() {
     <View style={[styles.container, { paddingBottom: insets.bottom }]}>
       {loadError ? <Pressable onPress={() => void fetchData()} style={{ margin: 16, padding: 12, borderRadius: 10, backgroundColor: AppColors.errorBg }}><Text style={{ color: AppColors.error }}>{loadError}</Text></Pressable> : null}
       {/* Tabs */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabContainer} contentContainerStyle={{ flexGrow: 1 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabContainer} contentContainerStyle={styles.tabContent}>
         <Pressable
           style={[styles.tab, activeTab === 'reservations' && styles.activeTab]}
           onPress={() => setActiveTab('reservations')}
@@ -576,12 +582,13 @@ export default function OwnerPanelScreen() {
 
       {/* Main List */}
       {!loaded && refreshing ? <View style={[styles.centered, { flex: 1 }]}><ActivityIndicator color={AppColors.accent} /><Text style={styles.loadingText}>Loading owner activity…</Text></View> : <FlatList
+        style={styles.activityList}
         data={activityRows}
         keyExtractor={(item) => activeTab === 'tenants' ? item.rental_id || item.request_id : item.request_id}
         renderItem={activeTab === 'tenants' ? renderTenantItem : renderRequestItem}
         refreshing={refreshing}
         onRefresh={fetchData}
-        contentContainerStyle={styles.listContainer}
+        contentContainerStyle={[styles.listContainer, { paddingBottom: insets.bottom + 32 }]}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyText}>
@@ -710,35 +717,19 @@ export default function OwnerPanelScreen() {
       </Modal>
 
       {/* Add Offline Tenant Modal */}
-      <Modal visible={isAddModalVisible} transparent={true} animationType="slide">
+      <Modal visible={isAddModalVisible} transparent={true} animationType="slide" onRequestClose={() => tenantDormPickerOpen ? setTenantDormPickerOpen(false) : setIsAddModalVisible(false)}>
         <View style={[styles.modalBackground, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12 }]}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Add Tenant Manually (Offline)</Text>
             
-            <ScrollView style={{ maxHeight: 320 }} showsVerticalScrollIndicator={false}>
+            <ScrollView style={{ maxHeight: height * 0.5 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               <Text style={styles.formLabel}>Select Dormitory</Text>
-              {ownerDorms.length === 0 ? (
+              {loadingOwnerDorms ? <ActivityIndicator color={AppColors.accent} /> : ownerDormError ? <Pressable onPress={() => void fetchOwnerDorms()}><Text style={styles.noDormsWarning}>{ownerDormError}</Text></Pressable> : ownerDorms.length === 0 ? (
                 <Text style={styles.noDormsWarning}>No available dormitories to lease. Make sure your listings are marked available.</Text>
               ) : (
-                <View style={styles.dormPickerContainer}>
-                  {ownerDorms.map((dorm) => (
-                    <Pressable
-                      key={dorm.dorm_id}
-                      style={[
-                        styles.dormOption,
-                        selectedDormId === dorm.dorm_id && styles.dormOptionSelected
-                      ]}
-                      onPress={() => setSelectedDormId(dorm.dorm_id)}
-                    >
-                      <Text style={[
-                        styles.dormOptionText,
-                        selectedDormId === dorm.dorm_id && styles.dormOptionTextSelected
-                      ]}>
-                        {dorm.name}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
+                <Pressable accessibilityRole="button" accessibilityLabel="Choose dormitory for tenant" onPress={() => { Keyboard.dismiss(); setTenantDormPickerOpen(true); }} style={styles.dormSelector}>
+                  <Ionicons name="home-outline" size={24} color={AppColors.accent} /><View style={styles.dormSelectorCopy}><Text style={styles.dormSelectorName}>{ownerDorms.find((dorm) => dorm.dorm_id === selectedDormId)?.name || 'Choose a dormitory'}</Text><Text style={styles.dormChoiceAddress}>Tap to select an available listing</Text></View><Ionicons name="chevron-down" size={20} color={AppColors.textSecondary} />
+                </Pressable>
               )}
 
               <Text style={styles.formLabel}>Tenant Name</Text>
@@ -774,10 +765,10 @@ export default function OwnerPanelScreen() {
                 style={[
                   styles.modalActionBtn, 
                   styles.submitModalBtn, 
-                  (addingRenter || ownerDorms.length === 0) && styles.disabledBtn
+                  (addingRenter || loadingOwnerDorms || !!ownerDormError || ownerDorms.length === 0) && styles.disabledBtn
                 ]} 
                 onPress={handleAddOfflineTenant}
-                disabled={addingRenter || ownerDorms.length === 0}
+                disabled={addingRenter || loadingOwnerDorms || !!ownerDormError || ownerDorms.length === 0}
               >
                 {addingRenter ? (
                   <ActivityIndicator color="#fff" size="small" />
@@ -788,6 +779,19 @@ export default function OwnerPanelScreen() {
             </View>
           </View>
         </View>
+        <Host style={styles.dormSheetHost} colorScheme="dark" seedColor={AppColors.accent}>
+          <BottomSheet isPresented={tenantDormPickerOpen} onDismiss={() => setTenantDormPickerOpen(false)} snapPoints={['full']} contentPadding={0}>
+            <RNHostView style={{ height: Math.max(180, height - insets.top - insets.bottom - 24), backgroundColor: AppColors.background }}>
+              <View style={[styles.dormSheet, { paddingBottom: insets.bottom + 16 }]}>
+                <View style={styles.dormSheetHeader}><Text style={[styles.dormSheetTitle, { flex: 1 }]}>Choose tenant’s dormitory</Text><Pressable accessibilityLabel="Close tenant dormitory selector" onPress={() => setTenantDormPickerOpen(false)} style={styles.clearSearch}><Ionicons name="close" size={24} color={AppColors.textSecondary} /></Pressable></View>
+                <FlatList data={ownerDorms} keyExtractor={(dorm) => dorm.dorm_id} style={styles.dormSheetList} contentContainerStyle={styles.dormSheetListContent} renderItem={({ item }) => <Pressable accessibilityRole="button" accessibilityState={{ selected: selectedDormId === item.dorm_id }} onPress={() => { setSelectedDormId(item.dorm_id); setTenantDormPickerOpen(false); }} style={[styles.dormChoice, selectedDormId === item.dorm_id && styles.dormChoiceSelected]}>
+                  {item.images?.[0] && !failedDormImages.includes(item.dorm_id) ? <ExpoImage source={{ uri: item.images[0] }} contentFit="cover" style={styles.dormChoiceImage} onError={() => setFailedDormImages((current) => [...current, item.dorm_id])} /> : <View style={styles.dormChoiceImage}><Ionicons name="home-outline" size={24} color={AppColors.accent} /></View>}
+                  <View style={styles.dormSelectorCopy}><Text style={styles.dormChoiceName}>{item.name}</Text><Text style={styles.dormChoiceAddress}>{item.address || 'Available dormitory'}</Text></View>{selectedDormId === item.dorm_id && <Ionicons name="checkmark-circle" size={24} color={AppColors.accent} />}
+                </Pressable>} />
+              </View>
+            </RNHostView>
+          </BottomSheet>
+        </Host>
         <ErrorToast />
       </Modal>
     </View>
@@ -836,16 +840,21 @@ const styles = StyleSheet.create({
   },
   tabContainer: {
     flexGrow: 0,
+    flexShrink: 0,
     backgroundColor: AppColors.surface,
     borderBottomWidth: 1,
     borderBottomColor: AppColors.borderSubtle,
   },
+  tabContent: { flexGrow: 1, alignItems: 'stretch' },
+  activityList: { flex: 1, minHeight: 0 },
   tab: {
     flexGrow: 1,
     minWidth: 100,
     paddingHorizontal: 12,
     paddingVertical: 16,
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
     borderBottomWidth: 3,
     borderBottomColor: 'transparent',
   },
@@ -853,6 +862,7 @@ const styles = StyleSheet.create({
     borderBottomColor: AppColors.accent,
   },
   tabText: {
+    textAlign: 'center',
     fontSize: 15,
     fontWeight: '600',
     color: AppColors.textSecondary,

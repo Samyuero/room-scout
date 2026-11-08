@@ -68,3 +68,21 @@ test('renter actions use guarded updates and the atomic cancellation RPC', () =>
   assert.match(history, /confirm_booking_refund/);
   assert.match(history, /create_support_ticket/);
 });
+
+test('owner cleanup is server guarded and dashboard layout cannot shrink the tabs', () => {
+  const owner = readFileSync('app/owner-panel.tsx', 'utf8');
+  assert.match(owner, /item\.owner_can_remove/);
+  assert.match(owner, /owner_remove_unpaid_request/);
+  assert.match(owner, /Choose dormitory for tenant/);
+  assert.match(owner, /BottomSheet isPresented=\{tenantDormPickerOpen\}/);
+  assert.match(owner, /tabContainer:\s*\{\s*flexGrow: 0,\s*flexShrink: 0/);
+  assert.match(owner, /activityList: \{ flex: 1, minHeight: 0 \}/);
+  const sql = readFileSync('supabase/migrations/20261108142253_owner_request_cleanup.sql', 'utf8');
+  assert.match(sql, /interval '30 days'/);
+  assert.match(sql, /for update of q/);
+  assert.match(sql, /q\.owner_id=actor and d\.owner_id=actor/);
+  assert.match(sql, /r\.payment_status in \('unpaid','rejected'\)/);
+  assert.match(sql, /r\.refund_requested_at is null/);
+  assert.match(sql, /r\.owner_removed_at is null/);
+  assert.doesNotMatch(sql, /delete from/i);
+});
