@@ -88,6 +88,7 @@ export function normalizeDorm(row: Record<string, any>): Dorm {
     rating_count: ratingCount,
     distance_km: null,
     ranking_score: 0,
+    preference_match_score: null,
   };
 }
 
@@ -161,12 +162,12 @@ export function getPreferenceScore(dorm: Dorm, preferences: DormPreferences | nu
   if (!hasDormPreferences(preferences) || !preferences) return 0.5;
 
   const checks: boolean[] = [];
-  if (preferences.amenities?.length) checks.push(includesEvery(dorm.amenities, preferences.amenities));
-  if (preferences.utilities?.length) checks.push(includesEvery(dorm.utilities, preferences.utilities));
-  if (preferences.house_rules?.length) checks.push(includesEvery(dorm.house_rules || [], preferences.house_rules));
-  if (preferences.gender_policy) checks.push(dorm.gender_policy === preferences.gender_policy);
-  if (preferences.room_type) checks.push(dorm.room_type === preferences.room_type);
-  if (preferences.curfew) checks.push(preferences.curfew === 'No curfew' ? !dorm.curfew : Boolean(dorm.curfew));
+  preferences.amenities?.forEach((item) => checks.push(includesEvery(dorm.amenities, [item])));
+  preferences.utilities?.forEach((item) => checks.push(includesEvery(dorm.utilities, [item])));
+  preferences.house_rules?.forEach((item) => checks.push(includesEvery(dorm.house_rules || [], [item])));
+  if (preferences.gender_policy) checks.push(dorm.gender_policy?.toLowerCase() === preferences.gender_policy.toLowerCase());
+  if (preferences.room_type) checks.push(dorm.room_type?.toLowerCase() === preferences.room_type.toLowerCase());
+  if (preferences.curfew) checks.push(preferences.curfew === 'No curfew' ? !hasCurfew(dorm.curfew) : preferences.curfew === 'With curfew' ? hasCurfew(dorm.curfew) : dorm.curfew === preferences.curfew);
   if (preferences.lgu_certified) checks.push(Boolean(dorm.lgu_certified));
   if (preferences.furnished) checks.push(Boolean(dorm.furnished));
   const minBudget = Number(preferences.budget_min) || 0;
@@ -180,14 +181,16 @@ export function getPreferenceScore(dorm: Dorm, preferences: DormPreferences | nu
   }
   if (
     preferences.preferred_location?.trim() &&
-    Number.isFinite(Number(preferences.latitude)) &&
-    Number.isFinite(Number(preferences.longitude))
+    typeof preferences.latitude === 'number' && Number.isFinite(preferences.latitude) &&
+    typeof preferences.longitude === 'number' && Number.isFinite(preferences.longitude)
   ) {
     const distance = getDistanceKm(
       { latitude: Number(preferences.latitude), longitude: Number(preferences.longitude) },
       dorm,
     );
     checks.push(distance <= Math.max(0.1, Number(preferences.radius_km) || 5));
+  } else if (preferences.preferred_location?.trim()) {
+    checks.push(matchesDormQuery(dorm, preferences.preferred_location));
   }
   return checks.length ? checks.filter(Boolean).length / checks.length : 0.5;
 }
@@ -265,6 +268,8 @@ export function rankDorms(
         ...dorm,
         distance_km: distanceKm === null ? null : Math.round(distanceKm * 10) / 10,
         ranking_score: Math.round(Math.min(100, score)),
+        // A personal percentage, deliberately independent of ratings, GPS, search filters and featured flags.
+        preference_match_score: hasDormPreferences(preferences) ? Math.round(getPreferenceScore(dorm, preferences) * 100) : null,
       };
     })
     .sort((left, right) =>

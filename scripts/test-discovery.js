@@ -16,11 +16,40 @@ function load(file) {
   return module.exports;
 }
 const { DEFAULT_DORM_FILTERS } = load('src/types/dorm.ts');
-const { normalizeDorm, matchesDormFilters, filterAndRankDorms, recommendDorms } = load('src/lib/dorm-discovery.ts');
+const { normalizeDorm, matchesDormFilters, filterAndRankDorms, recommendDorms, rankDorms } = load('src/lib/dorm-discovery.ts');
 const { aggregatePriceAreas, distanceBand, getVisiblePriceSummary, historicalDemand } = load('src/lib/map-analytics.ts');
 const anchor = { latitude: 10.32644, longitude: 123.95476 };
 const makeDorm = (id, overrides = {}) => normalizeDorm({ dorm_id: id, owner_id: 'owner', name: 'Opao Dorm', address: 'Opao, Mandaue', price: 4000, ...anchor, available: true, max_tenants: 4, occupied_tenants: 1, amenities: ['Wi-Fi'], utilities: ['Water'], gender_policy: 'co-ed', room_type: 'Private room', ...overrides });
 const filters = (overrides = {}) => ({ ...DEFAULT_DORM_FILTERS, ...overrides });
+
+test('Match Score is personal preference coverage, not the listing ranking', () => {
+  const dorm = makeDorm('match', { amenities: ['Wi-Fi'], utilities: ['Water'], rating_average: 0 });
+  const wifiUser = rankDorms([dorm], filters(), null, { amenities: ['Wi-Fi'] })[0];
+  const kitchenUser = rankDorms([dorm], filters(), null, { amenities: ['Kitchen'] })[0];
+  assert.equal(wifiUser.preference_match_score, 100);
+  assert.equal(kitchenUser.preference_match_score, 0);
+  assert.equal(rankDorms([dorm], filters(), null, { amenities: ['Wi-Fi','Kitchen'] })[0].preference_match_score, 50);
+  assert.equal(rankDorms([{ ...dorm, rating_average: 5, is_featured: true }], filters({ query: 'anything', radiusKm: 10 }), anchor, { amenities: ['Wi-Fi'] })[0].preference_match_score, 100);
+});
+test('no saved preferences never produces a Match Score, even with a stale cached score', () => {
+  for (const preferences of [null, {}, { amenities: [], budget_max: null, preferred_location: '' }]) {
+    assert.equal(rankDorms([makeDorm('a', { preference_match_score: 99 })], filters(), anchor, preferences)[0].preference_match_score, null);
+  }
+});
+test('curfew and location preferences handle no-curfew text and missing coordinates correctly', () => {
+  const dorm = makeDorm('a', { curfew: 'No curfew' });
+  assert.equal(rankDorms([dorm], filters(), null, { curfew: 'No curfew' })[0].preference_match_score, 100);
+  assert.equal(rankDorms([dorm], filters(), null, { preferred_location: 'Opao', latitude: null, longitude: null })[0].preference_match_score, 100);
+  assert.equal(rankDorms([dorm], filters(), null, { preferred_location: 'Davao', latitude: null, longitude: null })[0].preference_match_score, 0);
+});
+test('every Match Score badge uses preference match rather than ranking score', () => {
+  const card = readFileSync('src/components/dorm-result-card.tsx', 'utf8');
+  assert.match(card, /Number\.isFinite\(dorm\.preference_match_score\)/);
+  assert.doesNotMatch(card, /dorm\.ranking_score/);
+  const details = readFileSync('app/(tabs)/[dormId].tsx', 'utf8');
+  assert.match(details, /get_listing_owner_profile/);
+  assert.match(details, /source=\{\{ uri: dorm\.owner_avatar_url \}\}/);
+});
 
 test('a fully reserved dorm keeps its Reserved label rather than becoming Unavailable',()=>{
   const reserved=makeDorm('reserved',{available:false,availability_status:'reserved',max_tenants:1,occupied_tenants:1});

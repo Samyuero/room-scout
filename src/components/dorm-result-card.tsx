@@ -48,9 +48,9 @@ export function DormResultCard({ dorm, onPress, compared, onCompare, compact = f
             <Text style={styles.name} numberOfLines={1}>{dorm.name}</Text>
             <Text style={styles.address} numberOfLines={1}>{dorm.address}</Text>
           </View>
-          {showMatchScore && (
+          {showMatchScore && Number.isFinite(dorm.preference_match_score) && (
             <View style={styles.scoreBadge}>
-              <Text style={styles.score}>{dorm.ranking_score}</Text>
+              <Text style={styles.score}>{dorm.preference_match_score}</Text>
               <Text style={styles.scoreLabel}>Match Score</Text>
             </View>
           )}

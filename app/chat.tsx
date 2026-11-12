@@ -93,7 +93,7 @@ export default function Chat() {
                   <Text style={styles.matchName} numberOfLines={1}>{dorm.name}</Text>
                   <Text style={styles.matchMeta}>{formatPeso(dorm.price)} · {dorm.rating_count ? `★ ${dorm.rating_average}` : 'No reviews'}{dorm.distance_km !== null ? ` · ${dorm.distance_km} km` : ''}</Text>
                 </View>
-                {hasPreferences && <View style={styles.matchBadge}><Text style={styles.matchScore}>{dorm.ranking_score}</Text></View>}
+                {hasPreferences && Number.isFinite(dorm.preference_match_score) && <View style={styles.matchBadge}><Text style={styles.matchScore}>{dorm.preference_match_score}</Text></View>}
               </Pressable>
             ))}
           </View>

@@ -44,6 +44,7 @@ export interface Dorm {
   rating_count: number;
   distance_km: number | null;
   ranking_score: number;
+  preference_match_score?: number | null;
 }
 
 export interface UserCoordinates {

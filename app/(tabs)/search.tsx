@@ -24,7 +24,7 @@ export default function Search() {
   const localRecommendations = useMemo(() => {
     const available = dorms.filter((dorm) => dorm.available && dorm.available_slots > 0 && dorm.availability_status === 'available');
     // The initial two cards use the same Match Score order as the rest of discovery.
-    if (!hasSearched) return allRankedDorms.filter((dorm) => dorm.available && dorm.available_slots > 0 && dorm.availability_status === 'available').slice(0, 2);
+    if (!hasSearched) return allRankedDorms.filter((dorm) => dorm.available && dorm.available_slots > 0 && dorm.availability_status === 'available').sort((a, b) => (b.preference_match_score ?? 0) - (a.preference_match_score ?? 0) || b.ranking_score - a.ranking_score).slice(0, 2);
     const matchedIds = new Set(rankedDorms.map((dorm) => dorm.dorm_id));
     return recommendDorms(available, filters, searchLocation, preferences, matchedIds).slice(0, 30);
   }, [dorms, allRankedDorms, filters, searchLocation, preferences, hasSearched, rankedDorms]);

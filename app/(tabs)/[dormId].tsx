@@ -1,6 +1,6 @@
 import { ErrorToast, showError } from '@/components/error-toast';
 import { useState, useCallback, useEffect, useMemo } from 'react';
-import { View, Text, Image, StyleSheet, ActivityIndicator, Pressable, Modal, TextInput, ScrollView, Linking, Alert, useWindowDimensions } from 'react-native';
+import { View, Text, Image, StyleSheet, ActivityIndicator, AppState, Pressable, Modal, TextInput, ScrollView, Linking, Alert, useWindowDimensions } from 'react-native';
 import { PhotoViewer } from '@/components/photo-viewer';
 import { BookingDocument } from '@/components/booking-document';
 import { Ionicons } from '@expo/vector-icons';
@@ -27,6 +27,7 @@ export default function DormDetails() {
   const hasRequestActivity = notifications.some((item) => !item.read && item.related_dorm_id === dormId && item.related_request_id);
   const hasTenantActivity = notifications.some((item) => !item.read && item.related_dorm_id === dormId && ['approved', 'rental_accepted', 'rental_ended', 'cancelled'].includes(item.type));
   const [dorm, setDorm] = useState<any | null>(null);
+  const [ownerAvatarFailed, setOwnerAvatarFailed] = useState(false);
   const isOwner = Boolean(user?.id && dorm?.owner_id === user.id);
   const [loading, setLoading] = useState(true);
   const [reviews, setReviews] = useState<any[]>([]);
@@ -103,7 +104,10 @@ export default function DormDetails() {
       }
 
       if (reviewsError) throw reviewsError;
-      setDorm(dormData);
+      const ownerProfile = await supabase.rpc('get_listing_owner_profile', { p_dorm_id: dormId });
+      if (ownerProfile.error) logEvent('warn', 'listing_owner_read_failed', { dormId });
+      setDorm({ ...dormData, ...(ownerProfile.data || {}) });
+      setOwnerAvatarFailed(false);
       setReviews(reviewsData || []);
 
       if (user && !ownerCheck) {
@@ -137,6 +141,21 @@ export default function DormDetails() {
       loadDorm();
     }, [loadDorm])
   );
+
+  // Refresh public contact details while open, without reloading the gallery or rental form.
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    const timer = setInterval(() => {
+      if (AppState.currentState !== 'active') return;
+      void Promise.resolve(supabase.rpc('get_listing_owner_profile', { p_dorm_id: dormId })).then(({ data, error }) => {
+        if (active && !error && data) {
+          setDorm((current: any) => current?.dorm_id === dormId ? { ...current, ...data } : current);
+          setOwnerAvatarFailed(false);
+        }
+      }).catch(() => { if (active) logEvent('warn', 'listing_owner_refresh_failed', { dormId }); });
+    }, 30000);
+    return () => { active = false; clearInterval(timer); };
+  }, [dormId]));
 
   const handleToggleAvailability = async () => {
     if (!dorm || !dormId || !isOwner) return;
@@ -558,7 +577,7 @@ export default function DormDetails() {
         {!authLoading && !isOwner && <View style={styles.primaryActions}><Pressable onPress={addToCompare} style={styles.actionSecondary}><Text style={styles.actionSecondaryText}>Compare</Text></Pressable><Pressable disabled={requestingRental || ['pending', 'payment_submitted', 'awaiting_cash', 'refund_requested', 'refund_sent'].includes(rentalRequestStatus || '') || (!dorm.available && !canCancelRentalRequest(requestDetails))} onPress={() => ['approved', 'reserved'].includes(rentalRequestStatus || '') ? handleCancelRental() : handleRequestRental()} style={styles.actionPrimary}><Text style={styles.actionPrimaryText}>{rentalRequestStatus === 'awaiting_payment' ? 'Review contract & pay' : rentalRequestStatus === 'awaiting_cash' ? 'Pending cash payment' : rentalRequestStatus === 'pending' ? 'Request pending' : rentalRequestStatus === 'payment_submitted' ? 'Payment under review' : ['refund_requested', 'refund_sent'].includes(rentalRequestStatus || '') ? 'Refund in progress' : rentalRequestStatus === 'approved' ? 'Cancel rental' : rentalRequestStatus === 'reserved' ? 'Cancel reservation' : 'Request Rental'}</Text></Pressable></View>}
         <View style={styles.contactCard}>
           <View style={styles.contactHeading}>
-            <View style={styles.ownerAvatar}><Ionicons name="person" size={20} color={AppColors.accent} /></View>
+            {dorm.owner_avatar_url && !ownerAvatarFailed ? <Image source={{ uri: dorm.owner_avatar_url }} style={styles.ownerAvatar} onError={() => setOwnerAvatarFailed(true)} /> : <View style={styles.ownerAvatar}><Ionicons name="person" size={20} color={AppColors.accent} /></View>}
             <View style={styles.ownerCopy}>
               <Text style={styles.ownerEyebrow}>LISTING OWNER</Text>
               <Text style={styles.ownerName}>{dorm.owner_display_name || 'Verified listing owner'}</Text>
