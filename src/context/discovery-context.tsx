@@ -80,10 +80,42 @@ export function DiscoveryProvider({ children }: PropsWithChildren) {
   const [locationLoading, setLocationLoading] = useState(false);
   const [locationMessage, setLocationMessage] = useState<string | null>(null);
   const [preferences, setPreferences] = useState<DormPreferences | null>(null);
+  const [tenantPreferenceScores, setTenantPreferenceScores] = useState<Record<string, number>>({});
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const realtimeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const preferenceReadVersion = useRef(0);
   const preferenceOwner = useRef<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!isSupabaseConfigured || !hasDormPreferences(preferences) || dorms.length === 0) {
+      setTenantPreferenceScores({});
+      return;
+    }
+    void (async () => {
+      const { data, error: scoreError } = await supabase.rpc('get_similar_tenant_preference_scores', {
+        p_dorm_ids: dorms.map((dorm) => dorm.dorm_id),
+      });
+      if (cancelled) return;
+      if (scoreError) {
+        logEvent('warn', 'tenant_preference_scores_unavailable', { message: getErrorMessage(scoreError) });
+        setTenantPreferenceScores({});
+        return;
+      }
+      const scores: Record<string, number> = {};
+      (data || []).forEach((row: { dorm_id: string; similarity: number | string }) => {
+        const score = Number(row.similarity);
+        if (row.dorm_id && Number.isFinite(score)) scores[row.dorm_id] = Math.max(0, Math.min(1, score));
+      });
+      setTenantPreferenceScores(scores);
+    })();
+    return () => { cancelled = true; };
+  }, [dorms, preferences]);
+
+  const scoredDorms = useMemo(
+    () => dorms.map((dorm) => ({ ...dorm, tenant_preference_similarity: tenantPreferenceScores[dorm.dorm_id] ?? null })),
+    [dorms, tenantPreferenceScores],
+  );
 
   const storeDorms = useCallback(async (nextDorms: Dorm[]) => {
     const now = Date.now();
@@ -329,21 +361,21 @@ export function DiscoveryProvider({ children }: PropsWithChildren) {
 
   const searchLocation = searchOrigin || location;
   const allRankedDorms = useMemo(
-    () => rankDorms(dorms, filters, searchLocation, preferences),
-    [dorms, filters, searchLocation, preferences],
+    () => rankDorms(scoredDorms, filters, searchLocation, preferences),
+    [scoredDorms, filters, searchLocation, preferences],
   );
   const rankedDorms = useMemo(
-    () => filters.radiusEnabled && !searchLocation ? [] : filterAndRankDorms(dorms, filters, searchLocation, preferences),
-    [dorms, filters, searchLocation, preferences],
+    () => filters.radiusEnabled && !searchLocation ? [] : filterAndRankDorms(scoredDorms, filters, searchLocation, preferences),
+    [scoredDorms, filters, searchLocation, preferences],
   );
   const nearbyDorms = useMemo(
     () => rankDorms(
-      dorms.filter((dorm) => dorm.availability_status === 'available'),
+      scoredDorms.filter((dorm) => dorm.availability_status === 'available'),
       filters,
       location,
       preferences,
     ),
-    [dorms, filters, location, preferences],
+    [scoredDorms, filters, location, preferences],
   );
   const comparedDorms = useMemo(
     () => compareIds.map((id) => allRankedDorms.find((dorm) => dorm.dorm_id === id)).filter(Boolean) as Dorm[],

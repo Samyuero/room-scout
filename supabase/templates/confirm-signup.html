@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Confirm your RoomScout email</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#eef3fa;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">
+      Confirm your email to finish creating your RoomScout account.
+    </div>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#eef3fa;padding:32px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background-color:#ffffff;border:1px solid #dbe4f0;border-radius:18px;overflow:hidden;">
+            <tr>
+              <td align="center" style="padding:30px 28px 26px;background-color:#0a0f1a;">
+                <p style="margin:0;color:#e2e8f0;font-size:25px;line-height:32px;font-weight:700;letter-spacing:-0.5px;">Room<span style="color:#7dd3fc;">Scout</span></p>
+                <p style="margin:5px 0 0;color:#94a3b8;font-size:13px;line-height:20px;">Find a place that feels right.</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:34px 32px 32px;">
+                <p style="margin:0 0 10px;color:#2563eb;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;">One last step</p>
+                <h1 style="margin:0 0 14px;color:#0f172a;font-size:26px;line-height:34px;font-weight:700;letter-spacing:-0.5px;">Confirm your email</h1>
+                <p style="margin:0 0 24px;color:#475569;font-size:15px;line-height:24px;">
+                  Thanks for joining RoomScout. Confirm this email address to finish setting up your account and start finding a place that feels right.
+                </p>
+                <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 22px;">
+                  <tr>
+                    <td align="center" style="border-radius:11px;background-color:#2563eb;">
+                      <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:14px 22px;color:#ffffff;font-size:15px;line-height:20px;font-weight:700;text-decoration:none;border-radius:11px;">Confirm email address</a>
+                    </td>
+                  </tr>
+                </table>
+                <p style="margin:0;color:#64748b;font-size:12px;line-height:19px;">
+                  If the button doesn’t work, copy and paste this link into your browser:<br>
+                  <a href="{{ .ConfirmationURL }}" style="color:#2563eb;word-break:break-all;">{{ .ConfirmationURL }}</a>
+                </p>
+                <hr style="height:1px;margin:26px 0 18px;border:0;background-color:#e2e8f0;">
+                <p style="margin:0;color:#64748b;font-size:12px;line-height:19px;">
+                  If you didn’t create a RoomScout account, you can safely ignore this email.
+                </p>
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding:17px 24px;background-color:#f8fafc;border-top:1px solid #e2e8f0;">
+                <p style="margin:0;color:#94a3b8;font-size:11px;line-height:18px;">RoomScout · Student housing, made easier</p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

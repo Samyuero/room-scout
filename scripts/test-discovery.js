@@ -36,6 +36,22 @@ test('no saved preferences never produces a Match Score, even with a stale cache
     assert.equal(rankDorms([makeDorm('a', { preference_match_score: 99 })], filters(), anchor, preferences)[0].preference_match_score, null);
   }
 });
+test('similar active-tenant preferences can add at most five points to a personal Match Score', () => {
+  const dorm = makeDorm('shared', { amenities: ['Wi-Fi'], tenant_preference_similarity: 0.8 });
+  const preferences = { amenities: ['Wi-Fi'] };
+  const boosted = rankDorms([dorm], filters(), null, preferences)[0];
+  assert.equal(boosted.preference_match_score, 100);
+  assert.equal(boosted.tenant_preference_boost, 0, 'perfect dorm fit cannot exceed 100');
+  const partial = rankDorms([makeDorm('partial', { amenities: ['Wi-Fi'], tenant_preference_similarity: 0.8 })], filters(), null, { amenities: ['Wi-Fi', 'Kitchen'] })[0];
+  assert.equal(partial.preference_match_score, 54);
+  assert.equal(partial.tenant_preference_boost, 4);
+  const noPeers = rankDorms([makeDorm('none', { amenities: [], tenant_preference_similarity: null })], filters(), null, preferences)[0];
+  assert.equal(noPeers.preference_match_score, 0);
+  assert.equal(noPeers.tenant_preference_boost, 0);
+  const noPreferences = rankDorms([dorm], filters(), null, null)[0];
+  assert.equal(noPreferences.preference_match_score, null);
+  assert.equal(noPreferences.tenant_preference_boost, null);
+});
 test('curfew and location preferences handle no-curfew text and missing coordinates correctly', () => {
   const dorm = makeDorm('a', { curfew: 'No curfew' });
   assert.equal(rankDorms([dorm], filters(), null, { curfew: 'No curfew' })[0].preference_match_score, 100);

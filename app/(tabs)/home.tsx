@@ -9,6 +9,7 @@ import { AppColors, BorderRadius } from '@/constants/theme';
 import { useDiscovery } from '@/context/discovery-context';
 import type { Dorm } from '@/types/dorm';
 import { canShowFeaturedDorm } from '@/lib/featured-listings';
+import { NotificationBell } from '@/components/notification-bell';
 
 export default function Home() {
   const router = useRouter();
@@ -72,6 +73,7 @@ export default function Home() {
           )}
         </View>
       </ScrollView>
+      <View style={[styles.notificationButton, { top: insets.top + 8 }]}><NotificationBell /></View>
 
     </View>
   );
@@ -84,6 +86,7 @@ const styles = StyleSheet.create({
   loadingLogo: { width: 112, height: 94 },
   loadingTitle: { color: AppColors.text, fontSize: 18, fontWeight: '800' },
   brandHeader: { alignItems: 'center', paddingTop: 10, paddingBottom: 16 },
+  notificationButton: { position: 'absolute', right: 16, zIndex: 2 },
   logo: { width: 164, height: 126 },
   brandName: { color: AppColors.text, fontSize: 21, fontWeight: '800', letterSpacing: -0.7 },
   brandTagline: { color: AppColors.textMuted, fontSize: 11, paddingTop: 3 },

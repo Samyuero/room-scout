@@ -13,6 +13,8 @@ import { LeafletMapView } from '@/components/leaflet-map-view';
 import { UCLM_COORDINATES } from '@/constants/map';
 import { useDiscovery } from '@/context/discovery-context';
 import { useNotifications } from '@/context/notification-context';
+import { NotificationBell } from '@/components/notification-bell';
+import { Host, Switch } from '@expo/ui';
 
 export default function Profile() {
   const { user } = useAuth();
@@ -26,7 +28,7 @@ export default function Profile() {
   const [loading, setLoading] = useState(true);
   const [editMode, setEditMode] = useState(false);
   const [editedProfile, setEditedProfile] = useState<any>({});
-  const { unreadCount, requestUnreadCount, tenantUnreadCount } = useNotifications();
+  const { requestUnreadCount, tenantUnreadCount } = useNotifications();
   const [showRequestsIcon, setShowRequestsIcon] = useState(true);
   useEffect(() => {
     if (requestUnreadCount > 0) { setShowRequestsIcon(true); return; }
@@ -72,6 +74,7 @@ export default function Profile() {
   const [extraPreferences, setExtraPreferences] = useState<{ amenities: string[]; utilities: string[]; house_rules: string[]; gender_policy: string; curfew: string; room_type: string; lgu_certified: boolean; furnished: boolean }>({ amenities: [], utilities: [], house_rules: [], gender_policy: '', curfew: '', room_type: '', lgu_certified: false, furnished: false });
   const [showMapPicker, setShowMapPicker] = useState(false);
   const [savingPref, setSavingPref] = useState(false);
+  const [shareTenantMatchPreferences, setShareTenantMatchPreferences] = useState(false);
 
   useFocusEffect(useCallback(() => {
     const loadProfile = async () => {
@@ -229,6 +232,10 @@ export default function Profile() {
       longitude: Number(prefs.longitude) || UCLM_COORDINATES.longitude,
     });
     setShowMapPicker(false);
+    setShareTenantMatchPreferences(false);
+    void supabase.rpc('get_tenant_preference_sharing').then(({ data, error }) => {
+      if (!error) setShareTenantMatchPreferences(Boolean(data));
+    });
     setPrefModalVisible(true);
   };
 
@@ -294,6 +301,11 @@ export default function Profile() {
 
       if (error) throw error;
 
+      const { error: sharingError } = await supabase.rpc('set_tenant_preference_sharing', {
+        p_enabled: shareTenantMatchPreferences,
+      });
+      if (sharingError && (shareTenantMatchPreferences || sharingError.code !== 'PGRST202')) throw sharingError;
+
       const updatedProfile = {
         ...profile,
         behavior_preferences: newPreferences,
@@ -352,6 +364,7 @@ export default function Profile() {
     <ScrollView style={styles.container} contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top }]} showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
         <Text style={styles.title}>My Profile</Text>
+        <NotificationBell />
         {!editMode && (
           <Pressable style={styles.editButton} onPress={() => setEditMode(true)}>
             <Text style={styles.editButtonText}>Edit</Text>
@@ -533,19 +546,6 @@ export default function Profile() {
           */}
           <Pressable style={styles.profileLink} onPress={() => router.push('/(tabs)/about-us')}><Ionicons name="information-circle-outline" size={26} color={AppColors.accent} /><Text style={styles.profileLinkText}>About SNAP</Text></Pressable>
         </View>
-        {/* Notifications Button */}
-        <View style={{ marginBottom: 12 }}>
-          <Pressable
-            style={styles.notificationsButton}
-            onPress={() => router.push('/notifications' as any)}
-          >
-            <Text style={styles.notificationsButtonText}>Notifications</Text>
-            {unreadCount > 0 && (
-              <View style={[styles.newActivityDot, { position: 'relative', top: 0, right: 0 }]} />
-            )}
-          </Pressable>
-        </View>
-
         {profile?.role === 'admin' && (
           <View style={{ marginBottom: 12 }}>
             <Pressable
@@ -581,6 +581,22 @@ export default function Profile() {
               <Text style={styles.preferencesHint}>
                 Preferences are used to customize and rank public dorm listings for you.
               </Text>
+
+              <View style={styles.tenantSharingRow}>
+                <View style={styles.tenantSharingCopy}>
+                  <Text style={styles.formLabel}>Help improve Match Scores</Text>
+                  <Text style={styles.preferencesHint}>
+                    Optionally let us compare selected amenity, utility, house-rule, room-type, curfew, and gender-policy preferences while you are an active tenant. They can add a small boost to scores for renters considering your dorm. RoomScout only returns an aggregate dorm score—not tenant identities or individual preference values. At least 3 opted-in tenants are required.
+                  </Text>
+                </View>
+                <Host matchContents>
+                  <Switch
+                    testID="tenant-preference-sharing-switch"
+                    value={shareTenantMatchPreferences}
+                    onValueChange={setShareTenantMatchPreferences}
+                  />
+                </Host>
+              </View>
 
               {/* Budget Inputs */}
               <View style={styles.preferenceRow}>
@@ -793,6 +809,8 @@ const styles = StyleSheet.create({
   preferencesTitle: { color: AppColors.text, fontSize: 17, fontWeight: '800' },
   preferencesHint: { color: AppColors.textMuted, fontSize: 11, marginTop: 3 },
   preferenceRow: { flexDirection: 'row', gap: 10 },
+  tenantSharingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, marginTop: 14, borderWidth: 1, borderColor: AppColors.borderSubtle, borderRadius: BorderRadius.md, backgroundColor: AppColors.surfaceElevated },
+  tenantSharingCopy: { flex: 1 },
   preferenceChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 8 },
   preferenceChip: { alignSelf: 'flex-start', paddingHorizontal: 11, paddingVertical: 8, borderRadius: BorderRadius.full, borderWidth: 1, borderColor: AppColors.border, backgroundColor: AppColors.surfaceElevated },
   preferenceChipActive: { borderColor: AppColors.accent, backgroundColor: AppColors.accentMuted },

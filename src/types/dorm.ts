@@ -45,6 +45,10 @@ export interface Dorm {
   distance_km: number | null;
   ranking_score: number;
   preference_match_score?: number | null;
+  /** Similarity to anonymized, opted-in preferences of active tenants; null below the privacy threshold. */
+  tenant_preference_similarity?: number | null;
+  /** Points added to Match Score from tenant preference similarity. */
+  tenant_preference_boost?: number | null;
 }
 
 export interface UserCoordinates {

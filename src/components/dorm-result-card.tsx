@@ -18,6 +18,8 @@ interface Props {
 
 export function DormResultCard({ dorm, onPress, compared, onCompare, compact = false, showMatchScore = false }: Props) {
   const availability = dorm.availability_status || (dorm.available ? 'available' : 'unavailable');
+  const isUnavailable = !dorm.available || dorm.available_slots <= 0 || availability !== 'available';
+  const unavailableLabel = availability === 'reserved' ? 'Fully reserved' : 'No rooms available';
   const statusColor =
     availability === 'available'
       ? AppColors.success
@@ -32,7 +34,7 @@ export function DormResultCard({ dorm, onPress, compared, onCompare, compact = f
       accessibilityRole="button"
       accessibilityLabel={`View ${dorm.name}`}
       onPress={onPress}
-      style={({ pressed }) => [styles.card, !dorm.available && styles.unavailableCard, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       {dorm.images[0] ? <Image
         source={{ uri: dorm.images[0] }}
@@ -40,7 +42,8 @@ export function DormResultCard({ dorm, onPress, compared, onCompare, compact = f
         contentFit="cover"
         transition={180}
       /> : <View style={[styles.image,compact && styles.compactImage,styles.imagePlaceholder]}><Ionicons name="bed-outline" size={34} color={AppColors.textMuted} /><Text style={styles.placeholderLabel}>Dormitory photos</Text></View>}
-      {!dorm.available && <View pointerEvents="none" style={[styles.unavailableOverlay, compact && styles.compactImage]} />}
+      {isUnavailable && <View pointerEvents="none" style={[styles.unavailableOverlay, compact && styles.compactImage]} />}
+      {isUnavailable && <View pointerEvents="none" style={[styles.availabilityBadge, availability === 'reserved' ? styles.reservedBadge : styles.unavailableBadge]}><Ionicons name={availability === 'reserved' ? 'time-outline' : 'close-circle'} size={15} color={AppColors.white} /><Text style={styles.availabilityBadgeText}>{unavailableLabel}</Text></View>}
       {dorm.lgu_certified && <Pressable accessibilityLabel="LGU certification information" onPress={(event) => { event.stopPropagation(); Alert.alert('LGU certified', 'This listing has been marked as LGU certified by a RoomScout administrator.'); }} style={styles.certificationRibbon}><Ionicons name="ribbon" size={27} color={AppColors.accent} /></Pressable>}
       <View style={styles.content}>
         <View style={styles.titleRow}>
@@ -52,6 +55,7 @@ export function DormResultCard({ dorm, onPress, compared, onCompare, compact = f
             <View style={styles.scoreBadge}>
               <Text style={styles.score}>{dorm.preference_match_score}</Text>
               <Text style={styles.scoreLabel}>Match Score</Text>
+              {(dorm.tenant_preference_boost || 0) > 0 && <Text style={styles.scoreBoost}>+{dorm.tenant_preference_boost} similar</Text>}
             </View>
           )}
         </View>
@@ -66,7 +70,7 @@ export function DormResultCard({ dorm, onPress, compared, onCompare, compact = f
         <View style={styles.footer}>
           <View style={styles.tags}>
             <Text style={[styles.tag, { color: statusColor, borderColor: statusColor }]}>
-              {dorm.available && dorm.available_slots > 0 ? `${dorm.available_slots} left` : availability === 'reserved' ? 'Reserved' : 'Unavailable'}
+              {dorm.available && dorm.available_slots > 0 && availability === 'available' ? `${dorm.available_slots} left` : unavailableLabel}
             </Text>
             {dorm.distance_km !== null && <Text style={styles.tag}>{dorm.distance_km} km</Text>}
             {isNewListing && <Text style={[styles.tag, styles.newTag]}>New</Text>}
@@ -91,8 +95,11 @@ export function DormResultCard({ dorm, onPress, compared, onCompare, compact = f
 }
 
 const styles = StyleSheet.create({
-  unavailableCard: { opacity: 0.7 },
   unavailableOverlay: { position: 'absolute', top: 0, left: 0, right: 0, height: 164, backgroundColor: 'rgba(15,23,42,0.3)' },
+  availabilityBadge: { position: 'absolute', top: 12, left: 12, zIndex: 1, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 7, borderRadius: BorderRadius.full },
+  unavailableBadge: { backgroundColor: AppColors.error },
+  reservedBadge: { backgroundColor: AppColors.warning },
+  availabilityBadgeText: { color: AppColors.white, fontSize: 11, fontWeight: '800' },
   certificationRibbon: { position: 'absolute', top: 10, right: 10, padding: 8, borderRadius: 12, backgroundColor: AppColors.surface },
 
   card: {
@@ -124,6 +131,7 @@ const styles = StyleSheet.create({
   },
   score: { color: AppColors.white, fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
   scoreLabel: { color: '#DBEAFE', fontSize: 8, textTransform: 'uppercase' },
+  scoreBoost: { color: AppColors.white, fontSize: 8, fontWeight: '700', marginTop: 2 },
   metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center' },
   price: { color: AppColors.accent, flexShrink: 1, fontSize: 16, fontWeight: '700' },
   perMonth: { color: AppColors.textMuted, fontSize: 11, fontWeight: '500' },

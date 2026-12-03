@@ -256,11 +256,19 @@ export function rankDorms(
       const distanceScore = distanceKm === null
         ? 12.5
         : Math.max(0, 1 - distanceKm / Math.max(filters.radiusKm, 1)) * 25;
+      const basePreferenceScore = getPreferenceScore(dorm, preferences);
+      const similarity = Number(dorm.tenant_preference_similarity);
+      const tenantPreferenceBoost = hasDormPreferences(preferences) && Number.isFinite(similarity)
+        ? Math.round(Math.max(0, Math.min(1, similarity)) * 5)
+        : 0;
+      const personalMatchScore = hasDormPreferences(preferences)
+        ? Math.min(100, Math.round(basePreferenceScore * 100) + tenantPreferenceBoost)
+        : null;
       const score =
         ratingQuality +
         ratingConfidence +
         distanceScore +
-        getPreferenceScore(dorm, preferences) * 10 +
+        (personalMatchScore === null ? basePreferenceScore : personalMatchScore / 100) * 10 +
         (dorm.available_slots > 0 ? 5 : 0) +
         (dorm.is_featured ? 2 : 0);
 
@@ -268,8 +276,9 @@ export function rankDorms(
         ...dorm,
         distance_km: distanceKm === null ? null : Math.round(distanceKm * 10) / 10,
         ranking_score: Math.round(Math.min(100, score)),
-        // A personal percentage, deliberately independent of ratings, GPS, search filters and featured flags.
-        preference_match_score: hasDormPreferences(preferences) ? Math.round(getPreferenceScore(dorm, preferences) * 100) : null,
+        // Personal fit plus a capped, anonymized similarity boost from opted-in active tenants.
+        preference_match_score: personalMatchScore,
+        tenant_preference_boost: personalMatchScore === null ? null : personalMatchScore - Math.round(basePreferenceScore * 100),
       };
     })
     .sort((left, right) =>

@@ -20,6 +20,7 @@ import { getAssistantQuotaWarning, predictDormDemand } from '@/lib/gemini-assist
 import { getRoadRoute, googleDirectionsUrl, shouldRefreshLiveRoute, type RoadRoute } from '@/lib/directions';
 import { supabase } from '@/lib/supabase';
 import type { Dorm, DormFilters, SearchOrigin, UserCoordinates } from '@/types/dorm';
+import { NotificationBell } from '@/components/notification-bell';
 
 type Forecast = ReturnType<typeof historicalDemand>;
 export default function MapScreen() {
@@ -278,7 +279,7 @@ export default function MapScreen() {
   return <View style={styles.container}>
     <LeafletMapView key={mapRevision} dorms={validDorms} center={center} anchor={anchor || undefined} radiusKm={radiusKm} userLocation={devicePosition} analyticsMode={mode} demandPredictions={demandLoading ? {} : forecasts} priceAreas={priceAreas} demandAreas={demandLoading ? [] : demandAreas} onSelectDorm={setSelectedId} onViewportChange={onViewportChange} fitAllDorms={shouldFitDorms} topPadding={panelHeight + insets.top + 24} roadRoute={roadRoute} routeBottomPadding={previewHeight + insets.bottom + 24} focusKey={`${focusedDormId ? `dorm:${focusedDormId}:` : ''}${anchor ? 'anchor' : 'browse'}:${anchor?.kind === 'device' && !focusedPoint ? 'live-device' : `${center.latitude}:${center.longitude}`}:${anchor ? radiusKm : ''}:${viewRevision}:${shouldFitDorms ? `${mode}:${Math.ceil(panelHeight)}:${validDorms.map((dorm) => dorm.dorm_id).sort().join(',')}` : ''}`} />
     <ScrollView onLayout={(event) => { const next = event.nativeEvent.layout.height; setPanelHeight((current) => Math.abs(current-next)>1 ? next : current); }} pointerEvents="box-none" style={[styles.topPanel, { top: insets.top + 8, maxHeight: height * 0.55 }]} contentContainerStyle={styles.topContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-      <DiscoverySearchBar value={filters.query} placeholder={searchOrigin?.kind === 'place' ? searchOrigin.label : 'Search dorm or place'} onPress={() => { setOpenFilters(false); setSearchVisible(true); }} onFilterPress={() => { setOpenFilters(true); setSearchVisible(true); }} />
+      <View style={styles.mapSearchRow}><View style={styles.mapSearchBar}><DiscoverySearchBar value={filters.query} placeholder={searchOrigin?.kind === 'place' ? searchOrigin.label : 'Search dorm or place'} onPress={() => { setOpenFilters(false); setSearchVisible(true); }} onFilterPress={() => { setOpenFilters(true); setSearchVisible(true); }} /></View><NotificationBell /></View>
       <View style={styles.anchorRow}>
         <Pressable accessibilityLabel="Choose a school" onPress={() => setSchoolVisible(true)} style={({ pressed }) => [styles.schoolButton, { opacity: pressed ? 0.7 : 1 }]}><Ionicons name="school-outline" size={18} color={AppColors.accent} /><Text numberOfLines={1} style={styles.schoolText}>{searchOrigin?.kind === 'school' ? searchOrigin.label : 'Choose school'}</Text><Ionicons name="chevron-down" size={14} color={AppColors.textSecondary} /></Pressable>
         <View style={styles.radius}><TextInput accessibilityLabel="Map radius in kilometers" keyboardType="decimal-pad" value={radiusText} onChangeText={setRadiusText} onBlur={applyRadius} onSubmitEditing={applyRadius} selectTextOnFocus style={styles.radiusInput} /><Text style={styles.helper}>km</Text></View>
@@ -333,6 +334,7 @@ export default function MapScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: AppColors.background },
   topPanel: { position: 'absolute', left: 12, right: 12 }, topContent: { gap: 8 },
+  mapSearchRow: { flexDirection: 'row', alignItems: 'center', gap: 8 }, mapSearchBar: { flex: 1, minWidth: 0 },
   anchorRow: { flexDirection: 'row', gap: 8 },
   mapControls: {flexDirection:'row',justifyContent:'flex-end',alignItems:'center',flexWrap:'wrap',gap:8},
   mapControl: {flexDirection:'row',alignItems:'center',gap:5,minHeight:36,paddingVertical:6,paddingHorizontal:10,borderRadius:BorderRadius.full,backgroundColor:AppColors.overlay},

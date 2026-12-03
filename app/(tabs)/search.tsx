@@ -12,6 +12,7 @@ import type { Dorm } from '@/types/dorm';
 import { useAuth } from '@/hooks/useAuth';
 import { getAssistantQuotaWarning, rankAlternativesWithGemini } from '@/lib/gemini-assistant';
 import { showWarning } from '@/components/error-toast';
+import { NotificationBell } from '@/components/notification-bell';
 
 export default function Search() {
   const insets = useSafeAreaInsets();
@@ -64,7 +65,7 @@ export default function Search() {
   return (
     <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
       <View style={styles.searchWrap}>
-        <DiscoverySearchBar value={filters.query} onPress={() => { setOpenFilters(false); setSheetVisible(true); }} onFilterPress={() => { setOpenFilters(true); setSheetVisible(true); }} />
+        <View style={styles.searchRow}><View style={styles.searchBar}><DiscoverySearchBar value={filters.query} onPress={() => { setOpenFilters(false); setSheetVisible(true); }} onFilterPress={() => { setOpenFilters(true); setSheetVisible(true); }} /></View><NotificationBell /></View>
       </View>
       <SectionList
         sections={sections}
@@ -88,6 +89,8 @@ export default function Search() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: AppColors.background },
   searchWrap: { paddingHorizontal: 16, paddingVertical: 10 },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  searchBar: { flex: 1, minWidth: 0 },
   resultHeader: { flexDirection: 'row', gap: 12, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 5 },
   sectionHeader: { paddingTop: 16, paddingBottom: 12 },
   title: { color: AppColors.text, fontSize: 17, fontWeight: '800' },

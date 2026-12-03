@@ -13,6 +13,7 @@ import { showWarning } from '@/components/error-toast';
 import { comparisonValueMatchesPreference } from '@/lib/comparison-preferences';
 import { useAuth } from '@/hooks/useAuth';
 import type { Dorm, DormPreferences } from '@/types/dorm';
+import { NotificationBell } from '@/components/notification-bell';
 
 interface ComparisonRow { key: string; label: string; value: string; items?: string[]; score?: number }
 
@@ -111,7 +112,7 @@ export default function Compare() {
   return (
     <View style={styles.container}>
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}>
-        <View style={styles.header}><View style={styles.headerCopy}><Text style={styles.title}>Compare properties</Text><Text style={styles.subtitle}>{comparedDorms.length}/2 selected · Your data is not shared with other renters</Text></View>{comparedDorms.length > 0 && <Pressable onPress={() => { clearCompare(); setDetailsVisible(false); }}><Text style={styles.clearText}>Clear</Text></Pressable>}</View>
+        <View style={styles.header}><View style={styles.headerCopy}><Text style={styles.title}>Compare properties</Text><Text style={styles.subtitle}>{comparedDorms.length}/2 selected · Your data is not shared with other renters</Text></View>{comparedDorms.length > 0 && <Pressable onPress={() => { clearCompare(); setDetailsVisible(false); }}><Text style={styles.clearText}>Clear</Text></Pressable>}<NotificationBell /></View>
         {comparedDorms.length === 0 ? (
           <View style={styles.empty}><Ionicons name="git-compare-outline" size={48} color={AppColors.accent} /><Text style={styles.emptyTitle}>Choose two dormitories</Text><Text style={styles.emptyText}>Select both here. You will not be sent back to Search.</Text><Pressable onPress={() => setPickerOpen(true)} style={styles.browseButton}><Text style={styles.browseText}>Choose dorms</Text></Pressable></View>
         ) : (
